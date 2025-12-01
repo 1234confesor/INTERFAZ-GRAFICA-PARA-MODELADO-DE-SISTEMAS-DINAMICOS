@@ -1,0 +1,208 @@
+////INTERFAZ 2/////
+classdef PROYECTO_DIM_SIS < matlab.apps.AppBase
+
+    % Properties that correspond to app components
+    properties (Access = public)
+        UIFigure                 matlab.ui.Figure
+        DENOMINADOREditField     matlab.ui.control.EditField
+        DENOMINADORLabel         matlab.ui.control.Label
+        NUMERADOREditField       matlab.ui.control.EditField
+        NUMERADORLabel           matlab.ui.control.Label
+        EspaciodeEstadoTextArea  matlab.ui.control.TextArea
+        TransferenciaTextArea    matlab.ui.control.TextArea
+        RAMPAButton              matlab.ui.control.Button
+        trans                    matlab.ui.control.Button
+        estado                   matlab.ui.control.Button
+        UIAxes                   matlab.ui.control.UIAxes
+    end
+
+    % Callbacks that handle component events
+    methods (Access = private)
+
+        % Button pushed function: trans
+        function transButtonPushed(app, event)
+
+        % 1. Obtener coeficientes (se asume que se ingresan como vectores entre corchetes, ej: [1 2])
+        try
+        num_str = app.NUMERADOREditField.Value;
+        den_str = app.DENOMINADOREditField.Value;
+        
+        % Convertir string a vector numérico
+        Num = str2num(num_str);
+        Den = str2num(den_str);
+
+        % 2. Crear el modelo de función de transferencia
+        sys_tf = tf(Num, Den);
+        
+        % 3. Mostrar el resultado
+        app.TransferenciaTextArea.Value = evalc('sys_tf');
+        
+        catch ME
+        % Manejo de errores (por si el usuario ingresa mal el formato)
+        app.TransferenciaTextArea.Value = ['Error: Verifique el formato de los coeficientes (ej. [1 2]). ', ME.message];
+        end
+        end
+
+        % Button pushed function: estado
+        function estadoButtonPushed(app, event)
+
+            try
+        num_str = app.NUMERADOREditField.Value;
+        den_str = app.DENOMINADOREditField.Value;
+        Num = str2num(num_str);
+        Den = str2num(den_str);
+        
+        sys_tf = tf(Num, Den);
+
+        % 2. Convertir a espacio de estado
+        sys_ss = ss(sys_tf);
+        
+        % 3. Mostrar el resultado (matrices A, B, C, D)
+        
+        % La función evalc('sys_ss') captura la salida de la consola de la matriz.
+        ss_text = evalc('sys_ss'); 
+        app.EspaciodeEstadoTextArea.Value = ss_text;
+        
+    catch ME
+        app.EspaciodeEstadoTextArea.Value = ['Error: Verifique el formato de los coeficientes. ', ME.message];
+            end
+        end
+
+        % Button pushed function: RAMPAButton
+        function RAMPAButtonPushed(app, event)
+            try
+        num_str = app.NUMERADOREditField.Value;
+        den_str = app.DENOMINADOREditField.Value;
+        Num = str2num(num_str);
+        Den = str2num(den_str);
+        
+        sys = tf(Num, Den);
+        
+        % 2. Definir el vector de tiempo y la entrada de Rampa (u(t)=t)
+        t_final = 10; % Tiempo de simulación (ajustable)
+        t = 0:0.01:t_final;
+        u_rampa = t; % La entrada rampa es igual al tiempo
+        
+        % 3. Simular la respuesta del sistema a la entrada de rampa (lsim)
+        [y, t] = lsim(sys, u_rampa, t);
+        
+        % 4. Graficar los resultados en el UIAxes
+        plot(app.UIAxes, t, u_rampa, 'b--', 'DisplayName', 'Entrada Rampa');
+        hold(app.UIAxes, 'on');
+        plot(app.UIAxes, t, y, 'r', 'DisplayName', 'Respuesta del Sistema');
+        hold(app.UIAxes, 'off');
+        
+        % 5. Configurar la gráfica
+        title(app.UIAxes, 'Respuesta a la Entrada Rampa');
+        xlabel(app.UIAxes, 'Tiempo (seg)');
+        ylabel(app.UIAxes, 'Amplitud');
+        legend(app.UIAxes, 'show', 'Location', 'southeast');
+        grid(app.UIAxes, 'on');
+        
+    catch ME
+        cla(app.UIAxes); % Limpiar gráfica en caso de error
+        title(app.UIAxes, 'Error de Gráfica');
+        disp(['Error al graficar la respuesta a la rampa: ', ME.message]);
+            end
+        end
+    end
+
+    % Component initialization
+    methods (Access = private)
+
+        % Create UIFigure and components
+        function createComponents(app)
+
+            % Create UIFigure and hide until all components are created
+            app.UIFigure = uifigure('Visible', 'off');
+            app.UIFigure.Position = [100 100 963 680];
+            app.UIFigure.Name = 'MATLAB App';
+
+            % Create UIAxes
+            app.UIAxes = uiaxes(app.UIFigure);
+            title(app.UIAxes, 'Gráfica Rampa')
+            xlabel(app.UIAxes, 'TIEMPO')
+            ylabel(app.UIAxes, 'AMPLITUD')
+            zlabel(app.UIAxes, 'Z')
+            app.UIAxes.Position = [487 335 449 312];
+
+            % Create estado
+            app.estado = uibutton(app.UIFigure, 'push');
+            app.estado.ButtonPushedFcn = createCallbackFcn(app, @estadoButtonPushed, true);
+            app.estado.Position = [56 61 180 61];
+            app.estado.Text = 'ESPACIO DE ESTADO';
+
+            % Create trans
+            app.trans = uibutton(app.UIFigure, 'push');
+            app.trans.ButtonPushedFcn = createCallbackFcn(app, @transButtonPushed, true);
+            app.trans.Position = [49 229 195 61];
+            app.trans.Text = 'FUNCIÓN DE TRANSFERENCIA';
+
+            % Create RAMPAButton
+            app.RAMPAButton = uibutton(app.UIFigure, 'push');
+            app.RAMPAButton.ButtonPushedFcn = createCallbackFcn(app, @RAMPAButtonPushed, true);
+            app.RAMPAButton.Position = [622 229 180 61];
+            app.RAMPAButton.Text = 'RAMPA';
+
+            % Create TransferenciaTextArea
+            app.TransferenciaTextArea = uitextarea(app.UIFigure);
+            app.TransferenciaTextArea.Position = [358 187 216 109];
+
+            % Create EspaciodeEstadoTextArea
+            app.EspaciodeEstadoTextArea = uitextarea(app.UIFigure);
+            app.EspaciodeEstadoTextArea.Position = [358 40 216 120];
+
+            % Create NUMERADORLabel
+            app.NUMERADORLabel = uilabel(app.UIFigure);
+            app.NUMERADORLabel.HorizontalAlignment = 'right';
+            app.NUMERADORLabel.Position = [44 541 84 22];
+            app.NUMERADORLabel.Text = 'NUMERADOR';
+
+            % Create NUMERADOREditField
+            app.NUMERADOREditField = uieditfield(app.UIFigure, 'text');
+            app.NUMERADOREditField.HorizontalAlignment = 'center';
+            app.NUMERADOREditField.Position = [143 531 204 42];
+            app.NUMERADOREditField.Value = '0';
+
+            % Create DENOMINADORLabel
+            app.DENOMINADORLabel = uilabel(app.UIFigure);
+            app.DENOMINADORLabel.HorizontalAlignment = 'right';
+            app.DENOMINADORLabel.Position = [32 435 96 22];
+            app.DENOMINADORLabel.Text = 'DENOMINADOR';
+
+            % Create DENOMINADOREditField
+            app.DENOMINADOREditField = uieditfield(app.UIFigure, 'text');
+            app.DENOMINADOREditField.HorizontalAlignment = 'center';
+            app.DENOMINADOREditField.Position = [143 425 204 42];
+            app.DENOMINADOREditField.Value = '0';
+
+            % Show the figure after all components are created
+            app.UIFigure.Visible = 'on';
+        end
+    end
+
+    % App creation and deletion
+    methods (Access = public)
+
+        % Construct app
+        function app = PROYECTO_DIM_SIS
+
+            % Create UIFigure and components
+            createComponents(app)
+
+            % Register the app with App Designer
+            registerApp(app, app.UIFigure)
+
+            if nargout == 0
+                clear app
+            end
+        end
+
+        % Code that executes before app deletion
+        function delete(app)
+
+            % Delete UIFigure when app is deleted
+            delete(app.UIFigure)
+        end
+    end
+end
